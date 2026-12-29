@@ -1,4 +1,5 @@
 import unittest
+from email.utils import parsedate_to_datetime
 from unittest.mock import ANY, call, patch
 
 from wheezy.core.mail import (
@@ -20,17 +21,6 @@ from wheezy.core.mail import (
 def b(s):
     return s.encode("ascii")
 
-
-try:
-    import sys
-
-    # [email.utils.formatdate] TypeError: unsupported operand type(s)
-    # for +: 'NoneType' and 'int'
-    # https://foss.heptapod.net/pypy/pypy/-/issues/3279
-    sys.pypy_version_info  # noqa: B018
-    PYPY = True
-except AttributeError:
-    PYPY = False
 
 try:
     import Cython  # noqa
@@ -150,7 +140,6 @@ class SMTPClientTestCase(unittest.TestCase):
     def tearDown(self):
         self.patcher.stop()
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_connect(self):
         """Ensure connected to right host and port"""
         client = SMTPClient("mail.dev.local", 125)
@@ -160,7 +149,6 @@ class SMTPClientTestCase(unittest.TestCase):
         assert not self.mock_smtp.login.called
         self.mock_smtp.quit.assert_called_once_with()
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_use_tls(self):
         """Ensure start tls command is issued."""
         client = SMTPClient(use_tls=True)
@@ -168,14 +156,12 @@ class SMTPClientTestCase(unittest.TestCase):
         self.mock_smtp.starttls.assert_called_once_with()
         assert not self.mock_smtp.login.called
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_login(self):
         """Ensure credentials are used."""
         client = SMTPClient(username="user", password="pass")
         client.send(MailMessage())
         self.mock_smtp.login.assert_called_once_with("user", "pass")
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_send(self):
         """Ensure from and to lists are valid in sending a single message."""
         client = SMTPClient(username="user", password="pass")
@@ -187,7 +173,6 @@ class SMTPClientTestCase(unittest.TestCase):
             message.from_addr, message.recipients(), ANY
         )
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_send_multi(self):
         """Ensure from and to lists are valid in sending multiple messages."""
         client = SMTPClient(username="user", password="pass")
@@ -206,6 +191,13 @@ class SMTPClientTestCase(unittest.TestCase):
 
 
 class MIMETestCase(unittest.TestCase):
+    def test_date_header(self):
+        """The formatted Date header preserves the message timestamp."""
+        message = MailMessage()
+        message.date = 1354555373
+        date = mime(message)["Date"]
+        assert message.date == parsedate_to_datetime(date).timestamp()
+
     @patch("wheezy.core.mail.formatdate")
     def test_required_headers(self, mock_formatdate):
         """Ensure mail message information is included."""
@@ -234,7 +226,6 @@ class MIMETestCase(unittest.TestCase):
         assert "e, f" == m["Bcc"]
         assert "x, y" == m["Reply-To"]
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_alternative(self):
         """Ensure alternative includes both plain and html."""
         message = MailMessage(content="c")
@@ -247,7 +238,6 @@ class MIMETestCase(unittest.TestCase):
         assert "c" == subparts[0].get_payload()
         assert "a" == subparts[1].get_payload()
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_alternative_no_plain(self):
         """Ensure if alternative available by plain is empty
         only one included.
@@ -259,7 +249,6 @@ class MIMETestCase(unittest.TestCase):
         assert "text/html" == m["Content-Type"]
         assert "a" == m.get_payload()
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_attachment(self):
         """Ensure attachments added."""
         message = MailMessage(content="c")
@@ -272,7 +261,6 @@ class MIMETestCase(unittest.TestCase):
         assert "c" == subparts[0].get_payload()
         assert "a" == subparts[1].get_payload()
 
-    @unittest.skipIf(PYPY, "issue #3279")
     def test_everything(self):
         """Add plain, alternate and attachment."""
         message = MailMessage(content="c")
