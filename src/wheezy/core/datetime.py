@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, tzinfo
 from email.utils import parsedate
-from time import localtime, mktime
 
 ZERO = timedelta(0)
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -35,6 +34,15 @@ def format_http_datetime(stamp):
     >>> format_http_datetime(now)
     'Mon, 19 Sep 2011 10:45:30 GMT'
 
+    >>> epoch = "Thu, 01 Jan 1970 00:00:00 GMT"
+    >>> format_http_datetime(parse_http_datetime(epoch))
+    'Thu, 01 Jan 1970 00:00:00 GMT'
+
+    A UTC time can fall in a gap in the local clock.
+
+    >>> format_http_datetime(datetime(2026, 3, 8, 2, 30))
+    'Sun, 08 Mar 2026 02:30:00 GMT'
+
     >>> now = datetime.now(UTC)
     >>> assert format_http_datetime(now)
 
@@ -50,9 +58,8 @@ def format_http_datetime(stamp):
     """
     if isinstance(stamp, datetime):
         if stamp.tzinfo:
-            stamp = stamp.astimezone(UTC).timetuple()
-        else:
-            stamp = localtime(mktime(stamp.timetuple()))
+            stamp = stamp.astimezone(UTC)
+        stamp = stamp.timetuple()
     elif isinstance(stamp, str):
         return stamp
     else:
